@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
 const { authorizedFetch } = vi.hoisted(() => ({ authorizedFetch: vi.fn() }));
@@ -89,5 +89,22 @@ describe("bloqueio de diagnóstico na lista", () => {
 
     expect(await screen.findByText("Cliente Dois")).toBeVisible();
     expect(screen.getByText("Página 2 de 2 · 11 itens")).toBeVisible();
+  });
+
+  it("mantém a previsão de envio selecionável no filtro de datas", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    authorizedFetch.mockResolvedValue({
+      items: [],
+      pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1, hasNextPage: false, hasPreviousPage: false },
+    });
+
+    render(<DiagnosticsListClient />);
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Tipo de data para filtrar" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Previsão de envio" }));
+
+    await waitFor(() => expect(authorizedFetch).toHaveBeenLastCalledWith(
+      expect.stringContaining("dateField=release"),
+    ));
   });
 });
