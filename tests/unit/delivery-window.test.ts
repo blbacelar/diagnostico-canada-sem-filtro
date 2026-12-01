@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildDeliveryWindow, formatDeliveryDeadline, getDeliveryReleaseAt } from "../../lib/delivery-window";
+import { buildDeliveryWindow, formatDeliveryDeadline, getDashboardInternalDueAt, getDeliveryReleaseAt } from "../../lib/delivery-window";
 
 const approvedPurchase = {
   purchaseDate: "2026-11-02T12:00:00.000Z",
@@ -18,6 +18,14 @@ describe("janela de entrega do simulador", () => {
   it("não conta sábado e domingo como dias úteis", () => {
     const submittedAt = "2026-11-06T12:00:00.000Z"; // sexta-feira
 
+    expect(getDeliveryReleaseAt(submittedAt)).toBe("2026-11-17T12:00:00.000Z");
+  });
+
+  it("calcula a meta interna do dashboard em sete dias corridos", () => {
+    const submittedAt = "2026-11-06T12:00:00.000Z"; // sexta-feira
+
+    expect(getDashboardInternalDueAt(submittedAt)).toBe("2026-11-13T12:00:00.000Z");
+    // A promessa e a liberação reais continuam usando dias úteis.
     expect(getDeliveryReleaseAt(submittedAt)).toBe("2026-11-17T12:00:00.000Z");
   });
 

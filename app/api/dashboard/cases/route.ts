@@ -2,7 +2,7 @@
 import { handleApiError, json, requireConsultant } from "../../../../lib/api";
 import { decorateCaseLocks } from "../../../../lib/case-lock";
 import { getCentralClientsByIds, searchCentralClients } from "../../../../lib/central-client";
-import { buildDeliveryWindow } from "../../../../lib/delivery-window";
+import { buildDeliveryWindow, getDashboardInternalDueAt } from "../../../../lib/delivery-window";
 import { getMentorshipClientIds, getPurchaseWindowsForClients } from "../../../../lib/purchase-window";
 
 const DEFAULT_PAGE_SIZE = 10;
@@ -43,23 +43,23 @@ function matchesDateRange(value: string | null | undefined, from: string | null,
   return (!from || dateKey >= from) && (!to || dateKey <= to);
 }
 
-function getDeliveryPriority(item: { status: string; delivery_release_at?: string | null }) {
+function getDeliveryPriority(item: { status: string; dashboard_internal_due_at?: string | null }) {
   if (terminalCaseStatuses.has(item.status)) return 3;
 
-  const releaseDate = item.delivery_release_at ? new Date(item.delivery_release_at) : null;
-  if (!releaseDate || Number.isNaN(releaseDate.getTime())) return 2;
+  const targetDate = item.dashboard_internal_due_at ? new Date(item.dashboard_internal_due_at) : null;
+  if (!targetDate || Number.isNaN(targetDate.getTime())) return 2;
 
   const today = new Date();
   const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-  const startOfReleaseDate = new Date(
-    releaseDate.getFullYear(),
-    releaseDate.getMonth(),
-    releaseDate.getDate(),
+  const startOfTargetDate = new Date(
+    targetDate.getFullYear(),
+    targetDate.getMonth(),
+    targetDate.getDate(),
   ).getTime();
 
-  // An overdue delivery needs attention before today's and future deliveries.
-  if (startOfReleaseDate < startOfToday) return 0;
-  if (startOfReleaseDate === startOfToday) return 1;
+  // An overdue internal target needs attention before today's and future targets.
+  if (startOfTargetDate < startOfToday) return 0;
+  if (startOfTargetDate === startOfToday) return 1;
   return 2;
 }
 
@@ -68,9 +68,9 @@ function sortByDeliveryPriority(items: any[]) {
     const priorityDifference = getDeliveryPriority(left) - getDeliveryPriority(right);
     if (priorityDifference !== 0) return priorityDifference;
 
-    const leftReleaseAt = left.delivery_release_at ? new Date(left.delivery_release_at).getTime() : Number.POSITIVE_INFINITY;
-    const rightReleaseAt = right.delivery_release_at ? new Date(right.delivery_release_at).getTime() : Number.POSITIVE_INFINITY;
-    if (leftReleaseAt !== rightReleaseAt) return leftReleaseAt - rightReleaseAt;
+    const leftDueAt = left.dashboard_internal_due_at ? new Date(left.dashboard_internal_due_at).getTime() : Number.POSITIVE_INFINITY;
+    const rightDueAt = right.dashboard_internal_due_at ? new Date(right.dashboard_internal_due_at).getTime() : Number.POSITIVE_INFINITY;
+    if (leftDueAt !== rightDueAt) return leftDueAt - rightDueAt;
 
     return new Date(right.updated_at).getTime() - new Date(left.updated_at).getTime();
   });
@@ -140,6 +140,11 @@ export async function GET(request: Request) {
       ...item,
       purchase_date: purchaseWindow?.purchaseDate ?? null,
       delivery_release_at: deliveryWindow.deliveryReleaseAt,
+      // This date is an internal work target. `delivery_release_at` retains
+      // the seven-business-day rule used for the customer and automated send.
+      dashboard_internal_due_at: isMentorship
+        ? deliveryWindow.mentorshipConsultationScheduledAt
+        : getDashboardInternalDueAt(item.submitted_at),
       delivery_rule: deliveryWindow.deliveryRule,
       is_mentorship: isMentorship,
       mentorship_consultation_scheduled_at: deliveryWindow.mentorshipConsultationScheduledAt,
@@ -153,7 +158,7 @@ export async function GET(request: Request) {
           dateField === "purchase"
             ? item.purchase_date
             : dateField === "release"
-              ? item.delivery_release_at
+              ? item.dashboard_internal_due_at
               : item.submitted_at,
           dateFrom,
           dateTo,

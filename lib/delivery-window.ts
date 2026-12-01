@@ -2,6 +2,7 @@ import type { PurchaseWindow } from "./purchase-window";
 import { simulatorSalesConfig } from "./simulator-sales";
 
 export const DELIVERY_BUSINESS_DAYS = simulatorSalesConfig.deliveryReleaseBusinessDays;
+export const DASHBOARD_INTERNAL_TARGET_DAYS = 7;
 
 export type DeliveryWindow = {
   submittedAt: string | null;
@@ -49,6 +50,22 @@ export function getDeliveryReleaseAt(submittedAt: string | null | undefined) {
     if (isBusinessDay(deadline)) remainingBusinessDays -= 1;
   }
   return deadline.toISOString();
+}
+
+/**
+ * Internal dashboard target only. It deliberately does not change the
+ * client-facing promise or the eligibility rule for the final delivery.
+ *
+ * Calendar days are used so consultants have a visible seven-day working
+ * target from the moment the client submits their responses.
+ */
+export function getDashboardInternalDueAt(submittedAt: string | null | undefined) {
+  const submitted = parseDate(submittedAt);
+  if (!submitted) return null;
+
+  const dueAt = new Date(submitted);
+  dueAt.setUTCDate(dueAt.getUTCDate() + DASHBOARD_INTERNAL_TARGET_DAYS);
+  return dueAt.toISOString();
 }
 
 export function formatDeliveryDeadline(value: string | null | undefined) {
