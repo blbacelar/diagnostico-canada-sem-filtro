@@ -91,7 +91,7 @@ describe("bloqueio de diagnóstico na lista", () => {
     expect(screen.getByText("Página 2 de 2 · 11 itens")).toBeVisible();
   });
 
-  it("mantém a previsão de envio selecionável no filtro de datas", async () => {
+  it("mantém os prazos interno e do cliente selecionáveis no filtro de datas", async () => {
     Element.prototype.scrollIntoView = vi.fn();
     authorizedFetch.mockResolvedValue({
       items: [],
@@ -101,16 +101,25 @@ describe("bloqueio de diagnóstico na lista", () => {
     render(<DiagnosticsListClient />);
 
     fireEvent.click(screen.getByRole("combobox", { name: "Tipo de data para filtrar" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Previsão de envio" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Prazo interno" }));
 
     await waitFor(() => expect(authorizedFetch).toHaveBeenLastCalledWith(
-      expect.stringContaining("dateField=release"),
+      expect.stringContaining("dateField=internal_due"),
+    ));
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Tipo de data para filtrar" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Prazo cliente" }));
+
+    await waitFor(() => expect(authorizedFetch).toHaveBeenLastCalledWith(
+      expect.stringContaining("dateField=customer_due"),
     ));
   });
 
-  it("sinaliza a previsão interna atrasada sem ocultar o simulador", async () => {
+  it("mostra os prazos interno e do cliente separadamente", async () => {
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
     authorizedFetch.mockResolvedValue({
       items: [{
         id: "case-overdue",
@@ -120,6 +129,7 @@ describe("bloqueio de diagnóstico na lista", () => {
         submitted_at: "2026-11-01T12:00:00Z",
         updated_at: "2026-11-01T12:00:00Z",
         dashboard_internal_due_at: yesterday.toISOString(),
+        delivery_release_at: tomorrow.toISOString(),
         delivery_rule: "standard",
         diagnostic_clients: { full_name: "Cliente Atrasado", email_display: "atrasado@example.com" },
         diagnostic_ai_assessments: [],
@@ -130,6 +140,36 @@ describe("bloqueio de diagnóstico na lista", () => {
     render(<DiagnosticsListClient />);
 
     expect(await screen.findByText("Cliente Atrasado")).toBeVisible();
+    expect(screen.getByRole("columnheader", { name: "Prazo interno" })).toBeVisible();
+    expect(screen.getByRole("columnheader", { name: "Prazo cliente" })).toBeVisible();
+    expect(screen.queryByText("Atrasado")).toBeNull();
+  });
+
+  it("sinaliza atraso apenas quando o prazo do cliente já passou", async () => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    authorizedFetch.mockResolvedValue({
+      items: [{
+        id: "case-customer-overdue",
+        case_number: "CSF-2026-CLIENTE-ATRASO",
+        status: "awaiting_triage",
+        objective: "Trabalho",
+        submitted_at: "2026-11-01T12:00:00Z",
+        updated_at: "2026-11-01T12:00:00Z",
+        dashboard_internal_due_at: tomorrow.toISOString(),
+        delivery_release_at: yesterday.toISOString(),
+        delivery_rule: "standard",
+        diagnostic_clients: { full_name: "Cliente com prazo vencido", email_display: "vencido@example.com" },
+        diagnostic_ai_assessments: [],
+      }],
+      pagination: { page: 1, pageSize: 10, total: 1, totalPages: 1, hasNextPage: false, hasPreviousPage: false },
+    });
+
+    render(<DiagnosticsListClient />);
+
+    expect(await screen.findByText("Cliente com prazo vencido")).toBeVisible();
     expect(screen.getByText("Atrasado")).toBeVisible();
   });
 });

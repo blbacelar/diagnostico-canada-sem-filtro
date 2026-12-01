@@ -10,7 +10,7 @@ const MAX_PAGE_SIZE = 50;
 // Delivery dates are derived from the purchase and submission records, so the
 // final ordering must happen after those records are joined to the cases.
 const MAX_SORT_CANDIDATES = 2_000;
-const dateFields = new Set(["purchase", "draft", "submission", "release"]);
+const dateFields = new Set(["purchase", "draft", "submission", "release", "internal_due", "customer_due"]);
 const terminalCaseStatuses = new Set(["sent", "cancelled", "archived"]);
 
 function sanitizeSearch(value: string) {
@@ -157,9 +157,11 @@ export async function GET(request: Request) {
       ? decorated.filter((item: any) => matchesDateRange(
           dateField === "purchase"
             ? item.purchase_date
-            : dateField === "release"
-              ? item.dashboard_internal_due_at
-              : item.submitted_at,
+            : dateField === "customer_due"
+              ? item.delivery_release_at
+              : dateField === "release" || dateField === "internal_due"
+                ? item.dashboard_internal_due_at
+                : item.submitted_at,
           dateFrom,
           dateTo,
         ))

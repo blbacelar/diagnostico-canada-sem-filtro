@@ -163,12 +163,12 @@ export function DiagnosticsListClient() {
     <div className="list-toolbar list-toolbar--diagnostics">
       <label className="list-toolbar__search"><Search /><input aria-label="Buscar simuladores" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Buscar por nome, e-mail ou código" /></label>
       <label className="list-toolbar__select"><Select value={status || "all"} onValueChange={(value) => { setStatus(value === "all" ? "" : value); setPage(1); }}><SelectTrigger className="list-toolbar__select-trigger"><SelectValue placeholder="Todos os status" /></SelectTrigger><SelectContent className="dashboard-select-content"><SelectItem value="all">Todos os status</SelectItem>{Object.entries(caseStatusLabels).map(([value,label]) => <SelectItem value={value} key={value}>{label}</SelectItem>)}</SelectContent></Select></label>
-      <label className="list-toolbar__select"><Select value={dateField} onValueChange={(value) => { setDateField(value); setPage(1); }}><SelectTrigger className="list-toolbar__select-trigger" aria-label="Tipo de data para filtrar"><SelectValue /></SelectTrigger><SelectContent className="dashboard-select-content"><SelectItem value="purchase">Data da compra</SelectItem><SelectItem value="submission">Envio das respostas</SelectItem><SelectItem value="release">Previsão de envio</SelectItem></SelectContent></Select></label>
+      <label className="list-toolbar__select"><Select value={dateField} onValueChange={(value) => { setDateField(value); setPage(1); }}><SelectTrigger className="list-toolbar__select-trigger" aria-label="Tipo de data para filtrar"><SelectValue /></SelectTrigger><SelectContent className="dashboard-select-content"><SelectItem value="purchase">Data da compra</SelectItem><SelectItem value="submission">Envio das respostas</SelectItem><SelectItem value="internal_due">Prazo interno</SelectItem><SelectItem value="customer_due">Prazo cliente</SelectItem></SelectContent></Select></label>
       <label className="list-toolbar__select"><Select value={dateRangePreset} onValueChange={(value) => applyDateRangePreset(value as DateRangePreset)}><SelectTrigger className="list-toolbar__select-trigger" aria-label="Período para filtrar"><SelectValue /></SelectTrigger><SelectContent className="dashboard-select-content"><SelectItem value="all">Todo o período</SelectItem><SelectItem value="last_7">Últimos 7 dias</SelectItem><SelectItem value="last_15">Últimos 15 dias</SelectItem><SelectItem value="last_30">Últimos 30 dias</SelectItem><SelectItem value="custom">Período personalizado</SelectItem></SelectContent></Select></label>
       <label className="list-toolbar__date"><span>De</span><input aria-label="Data inicial do filtro" type="date" value={dateFrom} onChange={(event) => { setDateRangePreset("custom"); setDateFrom(event.target.value); setPage(1); }} /></label>
       <label className="list-toolbar__date"><span>Até</span><input aria-label="Data final do filtro" type="date" value={dateTo} onChange={(event) => { setDateRangePreset("custom"); setDateTo(event.target.value); setPage(1); }} /></label>
     </div>
-    {error ? <DashboardError /> : loading ? <DashboardLoading /> : <div className="diagnostic-table"><div className="diagnostic-table__scroll"><Table className="diagnostic-table__table"><TableHeader><TableRow><TableHead className="w-[280px]">Cliente / simulador</TableHead><TableHead>Objetivo</TableHead><TableHead>Status</TableHead><TableHead>Compra</TableHead><TableHead>Respostas recebidas</TableHead><TableHead>Previsão de envio</TableHead><TableHead>Preparo</TableHead><TableHead>Alertas</TableHead><TableHead className="w-[18px]" /></TableRow></TableHeader><TableBody>{items.length ? items.map((item) => <DiagnosticTableRow key={item.id} item={item} onOpen={openCase} />) : <TableRow><TableCell colSpan={9}><div className="empty-row">Nenhum simulador encontrado.</div></TableCell></TableRow>}</TableBody></Table></div><footer className="table-pagination"><button type="button" onClick={goToPreviousPage} disabled={!pagination.hasPreviousPage}>Anterior</button><span>Página {pagination.page} de {pagination.totalPages} · {pagination.total} itens</span><button type="button" onClick={goToNextPage} disabled={!pagination.hasNextPage}>Próxima</button></footer></div>}
+    {error ? <DashboardError /> : loading ? <DashboardLoading /> : <div className="diagnostic-table"><div className="diagnostic-table__scroll"><Table className="diagnostic-table__table"><TableHeader><TableRow><TableHead className="w-[280px]">Cliente / simulador</TableHead><TableHead>Objetivo</TableHead><TableHead>Status</TableHead><TableHead>Compra</TableHead><TableHead>Respostas recebidas</TableHead><TableHead>Prazo interno</TableHead><TableHead>Prazo cliente</TableHead><TableHead>Preparo</TableHead><TableHead>Alertas</TableHead><TableHead className="w-[18px]" /></TableRow></TableHeader><TableBody>{items.length ? items.map((item) => <DiagnosticTableRow key={item.id} item={item} onOpen={openCase} />) : <TableRow><TableCell colSpan={10}><div className="empty-row">Nenhum simulador encontrado.</div></TableCell></TableRow>}</TableBody></Table></div><footer className="table-pagination"><button type="button" onClick={goToPreviousPage} disabled={!pagination.hasPreviousPage}>Anterior</button><span>Página {pagination.page} de {pagination.totalPages} · {pagination.total} itens</span><button type="button" onClick={goToNextPage} disabled={!pagination.hasNextPage}>Próxima</button></footer></div>}
   </>;
 }
 
@@ -177,10 +177,10 @@ function DiagnosticTableRow({ item, onOpen }: { item: CaseRow; onOpen: (caseId: 
   const score = result?.overallScore;
   const technicalAlerts = result?.technicalAlerts ?? [];
   const alertsCount = technicalAlerts.length;
-  const deliveryDueToday = item.delivery_rule !== "mentorship_consultation" && !["sent", "cancelled"].includes(item.status) && isToday(item.dashboard_internal_due_at);
-  const deliveryOverdue = item.delivery_rule !== "mentorship_consultation" && !["sent", "cancelled"].includes(item.status) && isPastDue(item.dashboard_internal_due_at);
+  const clientDeliveryDueToday = item.delivery_rule !== "mentorship_consultation" && !["sent", "cancelled"].includes(item.status) && isToday(item.delivery_release_at);
+  const clientDeliveryOverdue = item.delivery_rule !== "mentorship_consultation" && !["sent", "cancelled"].includes(item.status) && isPastDue(item.delivery_release_at);
 
-  return <TableRow className={`${item.locked_by_other ? "bg-[rgba(23,34,43,.035)]" : "cursor-pointer"}${deliveryOverdue ? " diagnostic-table__row--delivery-overdue" : deliveryDueToday ? " diagnostic-table__row--delivery-due" : ""}`} aria-disabled={item.locked_by_other ? "true" : undefined} onClick={() => !item.locked_by_other && onOpen(item.id)}>
+  return <TableRow className={`${item.locked_by_other ? "bg-[rgba(23,34,43,.035)]" : "cursor-pointer"}${clientDeliveryOverdue ? " diagnostic-table__row--delivery-overdue" : clientDeliveryDueToday ? " diagnostic-table__row--delivery-due" : ""}`} aria-disabled={item.locked_by_other ? "true" : undefined} onClick={() => !item.locked_by_other && onOpen(item.id)}>
     <TableCell className="whitespace-nowrap">
       <div className="flex items-center gap-3">
         <div className="case-avatar">{item.diagnostic_clients?.full_name?.split(" ").map((part) => part[0]).slice(0, 2).join("")}</div>
@@ -196,7 +196,8 @@ function DiagnosticTableRow({ item, onOpen }: { item: CaseRow; onOpen: (caseId: 
     <TableCell><span className={`status-pill status-${item.status}`}>{getCaseStatusLabel(item.status)}</span></TableCell>
     <TableCell><DateTableCell value={item.purchase_date} /></TableCell>
     <TableCell><DateTableCell value={item.submitted_at} /></TableCell>
-    <TableCell>{item.delivery_rule === "mentorship_consultation" ? <span className="diagnostic-table__date">{item.mentorship_consultation_scheduled_at ? "Consulta marcada" : "Aguarda consulta"}</span> : <DeliveryDateTableCell value={item.dashboard_internal_due_at} dueToday={deliveryDueToday} overdue={deliveryOverdue} />}</TableCell>
+    <TableCell>{item.delivery_rule === "mentorship_consultation" ? <span className="diagnostic-table__date diagnostic-table__date--empty">—</span> : <DateTableCell value={item.dashboard_internal_due_at} />}</TableCell>
+    <TableCell>{item.delivery_rule === "mentorship_consultation" ? <span className="diagnostic-table__date">{item.mentorship_consultation_scheduled_at ? "Consulta marcada" : "Aguarda consulta"}</span> : <DeliveryDateTableCell value={item.delivery_release_at} dueToday={clientDeliveryDueToday} overdue={clientDeliveryOverdue} />}</TableCell>
     <TableCell><span className="score">{score ?? "—"}<small>{typeof score === "number" ? "/100" : ""}</small></span></TableCell>
     <TableCell>
       {alertsCount > 0 ? <span className="alert-count alert-count--with-popover"><AlertTriangle />{alertsCount}<span className="alert-popover" role="tooltip" onClick={(event) => event.stopPropagation()}><strong>Alertas técnicos</strong><ul>{technicalAlerts.map((alert, index) => <li key={`${item.id}-alert-${index}`}>{alert}</li>)}</ul></span></span> : <span className="alert-count alert-count--empty">—</span>}
@@ -225,11 +226,7 @@ function DeliveryDateTableCell({ value, dueToday, overdue }: { value: string | n
 function isToday(value: string | null | undefined) {
   if (!value) return false;
   const date = new Date(value);
-  const today = new Date();
-  return !Number.isNaN(date.getTime())
-    && date.getFullYear() === today.getFullYear()
-    && date.getMonth() === today.getMonth()
-    && date.getDate() === today.getDate();
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10);
 }
 
 function isPastDue(value: string | null | undefined) {
@@ -237,10 +234,7 @@ function isPastDue(value: string | null | undefined) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return false;
 
-  const today = new Date();
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-  const startOfDueDate = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  return startOfDueDate < startOfToday;
+  return date.toISOString().slice(0, 10) < new Date().toISOString().slice(0, 10);
 }
 
 function toDateInputValue(date: Date) {
