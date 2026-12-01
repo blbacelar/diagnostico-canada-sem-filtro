@@ -657,7 +657,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .diagnostic-table__delivery-date { display: grid; gap: 6px; justify-items: start; }
 .diagnostic-table__delivery-alert { display: inline-flex; align-items: center; gap: 5px; padding: 5px 7px; border: 1px solid rgba(167,104,23,.35); border-radius: 999px; background: #fff4dc; color: #8b5310; font: 600 8px var(--font-mono), monospace; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
 .diagnostic-table__delivery-alert svg { width: 12px; }
+.diagnostic-table__delivery-alert--overdue { border-color: color-mix(in srgb, var(--accent) 42%, transparent); background: color-mix(in srgb, var(--accent) 9%, var(--paper-light)); color: var(--accent); }
 .diagnostic-table__row--delivery-due, .diagnostic-table__row--delivery-due:hover { background: #fffaf0 !important; box-shadow: inset 4px 0 0 #d89224; }
+.diagnostic-table__row--delivery-overdue, .diagnostic-table__row--delivery-overdue:hover { background: color-mix(in srgb, var(--accent) 5%, var(--paper-light)) !important; box-shadow: inset 4px 0 0 var(--accent); }
 .table-pagination { min-height: 52px; padding: 10px 20px; display: flex; align-items: center; justify-content: flex-end; gap: 12px; border-top: 1px solid var(--paper-edge); background: var(--paper-light); }
 .table-pagination > span { color: var(--ink-mute); font: 500 9px var(--font-mono), monospace; text-transform: uppercase; letter-spacing: .08em; }
 .table-pagination > button { min-width: 92px; min-height: 32px; padding: 0 12px; border: 1px solid var(--paper-edge); background: white; color: var(--ink); font: 500 9px var(--font-mono), monospace; text-transform: uppercase; letter-spacing: .08em; cursor: pointer; }

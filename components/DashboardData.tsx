@@ -178,8 +178,9 @@ function DiagnosticTableRow({ item, onOpen }: { item: CaseRow; onOpen: (caseId: 
   const technicalAlerts = result?.technicalAlerts ?? [];
   const alertsCount = technicalAlerts.length;
   const deliveryDueToday = item.delivery_rule !== "mentorship_consultation" && !["sent", "cancelled"].includes(item.status) && isToday(item.dashboard_internal_due_at);
+  const deliveryOverdue = item.delivery_rule !== "mentorship_consultation" && !["sent", "cancelled"].includes(item.status) && isPastDue(item.dashboard_internal_due_at);
 
-  return <TableRow className={`${item.locked_by_other ? "bg-[rgba(23,34,43,.035)]" : "cursor-pointer"}${deliveryDueToday ? " diagnostic-table__row--delivery-due" : ""}`} aria-disabled={item.locked_by_other ? "true" : undefined} onClick={() => !item.locked_by_other && onOpen(item.id)}>
+  return <TableRow className={`${item.locked_by_other ? "bg-[rgba(23,34,43,.035)]" : "cursor-pointer"}${deliveryOverdue ? " diagnostic-table__row--delivery-overdue" : deliveryDueToday ? " diagnostic-table__row--delivery-due" : ""}`} aria-disabled={item.locked_by_other ? "true" : undefined} onClick={() => !item.locked_by_other && onOpen(item.id)}>
     <TableCell className="whitespace-nowrap">
       <div className="flex items-center gap-3">
         <div className="case-avatar">{item.diagnostic_clients?.full_name?.split(" ").map((part) => part[0]).slice(0, 2).join("")}</div>
@@ -195,7 +196,7 @@ function DiagnosticTableRow({ item, onOpen }: { item: CaseRow; onOpen: (caseId: 
     <TableCell><span className={`status-pill status-${item.status}`}>{getCaseStatusLabel(item.status)}</span></TableCell>
     <TableCell><DateTableCell value={item.purchase_date} /></TableCell>
     <TableCell><DateTableCell value={item.submitted_at} /></TableCell>
-    <TableCell>{item.delivery_rule === "mentorship_consultation" ? <span className="diagnostic-table__date">{item.mentorship_consultation_scheduled_at ? "Consulta marcada" : "Aguarda consulta"}</span> : <DeliveryDateTableCell value={item.dashboard_internal_due_at} dueToday={deliveryDueToday} />}</TableCell>
+    <TableCell>{item.delivery_rule === "mentorship_consultation" ? <span className="diagnostic-table__date">{item.mentorship_consultation_scheduled_at ? "Consulta marcada" : "Aguarda consulta"}</span> : <DeliveryDateTableCell value={item.dashboard_internal_due_at} dueToday={deliveryDueToday} overdue={deliveryOverdue} />}</TableCell>
     <TableCell><span className="score">{score ?? "—"}<small>{typeof score === "number" ? "/100" : ""}</small></span></TableCell>
     <TableCell>
       {alertsCount > 0 ? <span className="alert-count alert-count--with-popover"><AlertTriangle />{alertsCount}<span className="alert-popover" role="tooltip" onClick={(event) => event.stopPropagation()}><strong>Alertas técnicos</strong><ul>{technicalAlerts.map((alert, index) => <li key={`${item.id}-alert-${index}`}>{alert}</li>)}</ul></span></span> : <span className="alert-count alert-count--empty">—</span>}
@@ -217,8 +218,8 @@ function DateTableCell({ value }: { value: string | null | undefined }) {
   return value ? <time className="diagnostic-table__date" dateTime={value}>{dateFormatter.format(new Date(value))}</time> : <span className="diagnostic-table__date diagnostic-table__date--empty">—</span>;
 }
 
-function DeliveryDateTableCell({ value, dueToday }: { value: string | null | undefined; dueToday: boolean }) {
-  return <div className="diagnostic-table__delivery-date"><DateTableCell value={value} />{dueToday && <span className="diagnostic-table__delivery-alert"><AlertTriangle aria-hidden="true" /> Enviar hoje</span>}</div>;
+function DeliveryDateTableCell({ value, dueToday, overdue }: { value: string | null | undefined; dueToday: boolean; overdue: boolean }) {
+  return <div className="diagnostic-table__delivery-date"><DateTableCell value={value} />{overdue ? <span className="diagnostic-table__delivery-alert diagnostic-table__delivery-alert--overdue"><AlertTriangle aria-hidden="true" /> Atrasado</span> : dueToday && <span className="diagnostic-table__delivery-alert"><AlertTriangle aria-hidden="true" /> Enviar hoje</span>}</div>;
 }
 
 function isToday(value: string | null | undefined) {
@@ -229,6 +230,17 @@ function isToday(value: string | null | undefined) {
     && date.getFullYear() === today.getFullYear()
     && date.getMonth() === today.getMonth()
     && date.getDate() === today.getDate();
+}
+
+function isPastDue(value: string | null | undefined) {
+  if (!value) return false;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return false;
+
+  const today = new Date();
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const startOfDueDate = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  return startOfDueDate < startOfToday;
 }
 
 function toDateInputValue(date: Date) {

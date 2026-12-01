@@ -107,4 +107,29 @@ describe("bloqueio de diagnóstico na lista", () => {
       expect.stringContaining("dateField=release"),
     ));
   });
+
+  it("sinaliza a previsão interna atrasada sem ocultar o simulador", async () => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    authorizedFetch.mockResolvedValue({
+      items: [{
+        id: "case-overdue",
+        case_number: "CSF-2026-ATRASO",
+        status: "awaiting_triage",
+        objective: "Trabalho",
+        submitted_at: "2026-11-01T12:00:00Z",
+        updated_at: "2026-11-01T12:00:00Z",
+        dashboard_internal_due_at: yesterday.toISOString(),
+        delivery_rule: "standard",
+        diagnostic_clients: { full_name: "Cliente Atrasado", email_display: "atrasado@example.com" },
+        diagnostic_ai_assessments: [],
+      }],
+      pagination: { page: 1, pageSize: 10, total: 1, totalPages: 1, hasNextPage: false, hasPreviousPage: false },
+    });
+
+    render(<DiagnosticsListClient />);
+
+    expect(await screen.findByText("Cliente Atrasado")).toBeVisible();
+    expect(screen.getByText("Atrasado")).toBeVisible();
+  });
 });
