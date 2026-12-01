@@ -218,7 +218,7 @@ function DateTableCell({ value }: { value: string | null | undefined }) {
 }
 
 function DeliveryDateTableCell({ value, dueToday }: { value: string | null | undefined; dueToday: boolean }) {
-  return <div className="diagnostic-table__delivery-date"><DateTableCell value={value} />{dueToday && <span className="diagnostic-table__delivery-alert"><AlertTriangle aria-hidden="true" /> Priorizar hoje</span>}</div>;
+  return <div className="diagnostic-table__delivery-date"><DateTableCell value={value} />{dueToday && <span className="diagnostic-table__delivery-alert"><AlertTriangle aria-hidden="true" /> Enviar hoje</span>}</div>;
 }
 
 function isToday(value: string | null | undefined) {
