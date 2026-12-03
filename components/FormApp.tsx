@@ -6,7 +6,7 @@ import { AlertTriangle, ArrowLeft, ArrowRight, Check, Cloud, CloudOff, LockKeyho
 import { formatCurrencyAmount, formatCurrencyEditingAmount, normalizeCurrencyInput } from "../lib/currency";
 import { legalDisclaimerParagraphs, legalDisclaimerTitle } from "../lib/legal-disclaimer";
 import { operationalConfig } from "../lib/operational-config";
-import { submissionDeliveryMessage, submissionReviewMessage } from "../lib/submission-confirmation";
+import { submissionDeliveryMessage, submissionReviewMessage, type SubmissionDeliveryRule } from "../lib/submission-confirmation";
 import { diagnosticSections, layoutQuestionRows, pruneHiddenAnswers, visibleQuestions } from "../lib/questions";
 import { validateQuestionAnswer, validationErrorsForDiagnostic, validationErrorsForSection } from "../lib/diagnostic-validation";
 import type { DiagnosticQuestion, FormAnswers } from "../lib/types";
@@ -33,7 +33,7 @@ export function FormApp({ initialToken, dashboardReturn = false }: { initialToke
   const [submitError, setSubmitError] = useState("");
   const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [submitted, setSubmitted] = useState<{ caseNumber: string; expectedTime: string; submittedDate: string | null; expectedDeliveryDate: string | null } | null>(null);
+  const [submitted, setSubmitted] = useState<{ caseNumber: string; expectedTime: string; submittedDate: string | null; expectedDeliveryDate: string | null; deliveryRule: SubmissionDeliveryRule } | null>(null);
   const answersRef = useRef<FormAnswers>({});
   const initialized = useRef(false);
   const submitInFlight = useRef(false);
@@ -180,7 +180,7 @@ export function FormApp({ initialToken, dashboardReturn = false }: { initialToke
         headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
         body: JSON.stringify({ consent: true, legalDisclaimerAccepted: true, policyVersion: session.policyVersion ?? operationalConfig.policyVersion, idempotencyKey }),
       });
-      const data = await response.json() as { error?: string; code?: string; caseNumber: string; expectedTime: string; submittedDate: string | null; expectedDeliveryDate: string | null };
+      const data = await response.json() as { error?: string; code?: string; caseNumber: string; expectedTime: string; submittedDate: string | null; expectedDeliveryDate: string | null; deliveryRule?: SubmissionDeliveryRule };
       if (!response.ok) {
         if (data.code === "ALREADY_SUBMITTED") {
           setSession((current) => current ? { ...current, status: "submitted" } : current);
@@ -189,7 +189,7 @@ export function FormApp({ initialToken, dashboardReturn = false }: { initialToke
         }
         throw new Error(data.error ?? "Não foi possível enviar.");
       }
-      setSubmitted({ caseNumber: data.caseNumber, expectedTime: data.expectedTime, submittedDate: data.submittedDate, expectedDeliveryDate: data.expectedDeliveryDate });
+      setSubmitted({ caseNumber: data.caseNumber, expectedTime: data.expectedTime, submittedDate: data.submittedDate, expectedDeliveryDate: data.expectedDeliveryDate, deliveryRule: data.deliveryRule ?? "standard" });
       setSaveState("saved");
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Não foi possível enviar.");
@@ -215,7 +215,7 @@ export function FormApp({ initialToken, dashboardReturn = false }: { initialToke
     if (dashboardMode) {
       return <FormStatus success title="Simulador atualizado" detail={`As respostas de ${submitted.caseNumber} foram salvas com sucesso. Redirecionando para a ficha do caso…`} dashboardHref={`/dashboard/diagnosticos/${session?.caseId ?? ""}`} />;
     }
-    return <FormStatus success title="Respostas recebidas" detail={submissionReviewMessage(submitted.caseNumber)} showDeliveryTimeframe />;
+    return <FormStatus success title="Respostas recebidas" detail={submissionReviewMessage(submitted.caseNumber, submitted.deliveryRule)} showDeliveryTimeframe deliveryRule={submitted.deliveryRule} />;
   }
   if (!session) return null;
   if (session.status !== "client_draft" && !dashboardMode) return <FormStatus success title="Simulador já enviado" detail={`As respostas de ${session.caseNumber} estão protegidas e não podem mais ser alteradas. Se a equipe precisar de informações adicionais, você receberá uma nova comunicação.`} dashboardHref={dashboardMode ? `/dashboard/diagnosticos/${session.caseId}` : undefined} />;
@@ -392,6 +392,6 @@ function ReviewAnswers({ answers, incompleteSections, onEdit, onSubmit, submitti
   );
 }
 
-function FormStatus({ title, detail, error = false, success = false, dashboardHref, showDeliveryTimeframe = false }: { title: string; detail: string; error?: boolean; success?: boolean; dashboardHref?: string; showDeliveryTimeframe?: boolean }) {
-  return <main className="status-page"><BrandMark /><section><span className={`status-orbit ${error ? "error" : success ? "success" : ""}`}>{error ? <AlertTriangle /> : success ? <Check /> : <Cloud />}</span><p className="eyebrow">Simulador Canadá Sem Filtro</p><h1>{title}</h1><p>{detail}</p>{showDeliveryTimeframe && <p className="delivery-timeframe" role="status">{submissionDeliveryMessage()}</p>}{dashboardHref ? <Link className="primary-button" href={dashboardHref}>Voltar ao dashboard</Link> : error && <Link className="primary-button" href="/">Solicitar um novo link</Link>}</section></main>;
+function FormStatus({ title, detail, error = false, success = false, dashboardHref, showDeliveryTimeframe = false, deliveryRule = "standard" }: { title: string; detail: string; error?: boolean; success?: boolean; dashboardHref?: string; showDeliveryTimeframe?: boolean; deliveryRule?: SubmissionDeliveryRule }) {
+  return <main className="status-page"><BrandMark /><section><span className={`status-orbit ${error ? "error" : success ? "success" : ""}`}>{error ? <AlertTriangle /> : success ? <Check /> : <Cloud />}</span><p className="eyebrow">Simulador Canadá Sem Filtro</p><h1>{title}</h1><p>{detail}</p>{showDeliveryTimeframe && <p className="delivery-timeframe" role="status">{submissionDeliveryMessage(deliveryRule)}</p>}{dashboardHref ? <Link className="primary-button" href={dashboardHref}>Voltar ao dashboard</Link> : error && <Link className="primary-button" href="/">Solicitar um novo link</Link>}</section></main>;
 }

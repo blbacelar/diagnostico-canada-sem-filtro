@@ -1,5 +1,5 @@
 import { Resend } from "resend";
-import { submissionDeliveryMessage, submissionReviewMessage } from "./submission-confirmation";
+import { submissionDeliveryMessage, submissionReviewMessage, type SubmissionDeliveryRule } from "./submission-confirmation";
 
 function emailClient() {
   const key = process.env.RESEND_API_KEY ?? process.env.EMAIL_PROVIDER_API_KEY;
@@ -43,13 +43,14 @@ export async function sendPasswordRecoveryEmail(input: { to: string; resetUrl: s
   });
 }
 
-export async function sendSubmissionConfirmation(input: { to: string; fullName: string; caseNumber: string; submittedAt: string; expectedDeliveryAt: string | null }) {
-  const deliveryTimeframe = `<p style="margin:26px 0 0;color:#586c7a;font:15px/1.55 Arial,sans-serif;text-align:center">${escapeHtml(submissionDeliveryMessage())}</p>`;
+export async function sendSubmissionConfirmation(input: { to: string; fullName: string; caseNumber: string; submittedAt: string; expectedDeliveryAt: string | null; deliveryRule?: SubmissionDeliveryRule }) {
+  const deliveryRule = input.deliveryRule ?? "standard";
+  const deliveryTimeframe = `<p style="margin:26px 0 0;color:#586c7a;font:15px/1.55 Arial,sans-serif;text-align:center">${escapeHtml(submissionDeliveryMessage(deliveryRule))}</p>`;
   return emailClient().emails.send({
     from: fromAddress(),
     to: input.to,
     subject: `Recebemos o simulador ${input.caseNumber}`,
-    html: shell("Recebemos suas respostas", `<p style="font:17px/1.7 Georgia,serif">Olá, ${escapeHtml(input.fullName)}.</p><p style="font:17px/1.7 Georgia,serif">${escapeHtml(submissionReviewMessage(input.caseNumber))}</p>${deliveryTimeframe}`),
+    html: shell("Recebemos suas respostas", `<p style="font:17px/1.7 Georgia,serif">Olá, ${escapeHtml(input.fullName)}.</p><p style="font:17px/1.7 Georgia,serif">${escapeHtml(submissionReviewMessage(input.caseNumber, deliveryRule))}</p>${deliveryTimeframe}`),
   });
 }
 

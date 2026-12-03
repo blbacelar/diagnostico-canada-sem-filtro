@@ -13,4 +13,13 @@ describe("mensagem de confirmação do simulador", () => {
       "Este processo leva, em média, até 7 dias úteis a partir do recebimento das suas respostas.",
     );
   });
+
+  it("explica a regra própria da Mentoria, sem prometer o prazo padrão", () => {
+    expect(submissionReviewMessage("CSF-2026-MENTORIA", "mentorship_consultation")).toContain(
+      "Como você é cliente da Mentoria",
+    );
+    expect(submissionDeliveryMessage("mentorship_consultation")).toBe(
+      "Como você é cliente da Mentoria, a entrega do seu Simulador será liberada após a marcação da sua consulta one-on-one com a consultora. Você pode programar esse agendamento no momento mais adequado ao seu planejamento.",
+    );
+  });
 });

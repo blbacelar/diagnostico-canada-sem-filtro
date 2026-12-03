@@ -20,18 +20,22 @@ import { notifyDashboardUsersOfSubmission } from "../../../../lib/dashboard-noti
 import { getCentralClientById, upsertCentralClient } from "../../../../lib/central-client";
 import { formatDeliveryDeadline, getDeliveryReleaseAt } from "../../../../lib/delivery-window";
 import { simulatorSalesConfig } from "../../../../lib/simulator-sales";
+import { isMentorshipClient } from "../../../../lib/purchase-window";
+import type { SubmissionDeliveryRule } from "../../../../lib/submission-confirmation";
 
 const expectedTime = simulatorSalesConfig.reviewEstimate;
 
-function submissionResponse(caseNumber: string, submittedAt: string) {
-  const expectedDeliveryAt = getDeliveryReleaseAt(submittedAt);
+function submissionResponse(caseNumber: string, submittedAt: string, deliveryRule: SubmissionDeliveryRule) {
+  const isMentorship = deliveryRule === "mentorship_consultation";
+  const expectedDeliveryAt = isMentorship ? null : getDeliveryReleaseAt(submittedAt);
   return {
     caseNumber,
     submittedAt,
-    expectedTime,
+    expectedTime: isMentorship ? "após a marcação da consulta one-on-one" : expectedTime,
     expectedDeliveryAt,
     submittedDate: formatDeliveryDeadline(submittedAt),
     expectedDeliveryDate: formatDeliveryDeadline(expectedDeliveryAt),
+    deliveryRule,
   };
 }
 
@@ -42,6 +46,12 @@ export async function POST(request: Request) {
     const { admin, caseRow } = await requireFormCase(request);
     const operationalConfig = await getOperationalConfig(admin);
     const idempotencyKey = getIdempotencyKey(request, payload.idempotencyKey);
+    // Mentoria is determined from the approved purchase, never from a value
+    // supplied by the browser. The same rule controls the confirmation screen
+    // and email so the client receives a consistent expectation.
+    const deliveryRule: SubmissionDeliveryRule = await isMentorshipClient(admin, caseRow.client_id)
+      ? "mentorship_consultation"
+      : "standard";
 
     const { data: existing } = await admin
       .from("diagnostic_submissions")
@@ -49,7 +59,7 @@ export async function POST(request: Request) {
       .eq("case_id", caseRow.id)
       .eq("idempotency_key", idempotencyKey)
       .maybeSingle();
-    if (existing) return json(submissionResponse(caseRow.case_number, existing.submitted_at));
+    if (existing) return json(submissionResponse(caseRow.case_number, existing.submitted_at, deliveryRule));
     if (caseRow.status !== "client_draft") throw new ApiError(409, "Este simulador já foi enviado.", "ALREADY_SUBMITTED");
 
     const { data: rows, error } = await admin.from("diagnostic_answers").select("question_key,answer").eq("case_id", caseRow.id);
@@ -120,7 +130,7 @@ export async function POST(request: Request) {
         .maybeSingle();
       if (conflictReadError) throw conflictReadError;
       if (conflictingSubmission?.idempotency_key === idempotencyKey) {
-        return json(submissionResponse(caseRow.case_number, conflictingSubmission.submitted_at));
+        return json(submissionResponse(caseRow.case_number, conflictingSubmission.submitted_at, deliveryRule));
       }
       throw new ApiError(409, "Este simulador já foi enviado.", "ALREADY_SUBMITTED");
     }
@@ -156,13 +166,14 @@ export async function POST(request: Request) {
     ]);
 
     if (client && submissionActor !== "consultant") {
-      const expectedDeliveryAt = getDeliveryReleaseAt(now);
+      const expectedDeliveryAt = deliveryRule === "mentorship_consultation" ? null : getDeliveryReleaseAt(now);
       waitUntil(sendSubmissionConfirmation({
         to: client.email,
         fullName: client.name,
         caseNumber: caseRow.case_number,
         submittedAt: now,
         expectedDeliveryAt,
+        deliveryRule,
       }).then(async (result) => {
         await admin.from("diagnostic_email_deliveries").insert({
           case_id: caseRow.id,
@@ -198,7 +209,7 @@ export async function POST(request: Request) {
       action: "diagnostic.submitted",
       metadata: { submissionId: submission.id, schemaVersion: 1, legalDisclaimerAccepted: payload.legalDisclaimerAccepted },
     });
-    const response = json(submissionResponse(caseRow.case_number, now), { status: 202 });
+    const response = json(submissionResponse(caseRow.case_number, now, deliveryRule), { status: 202 });
     response.headers.append("Set-Cookie", "diagnostic_form_token=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
     return response;
   } catch (error) {
