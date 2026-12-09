@@ -68,7 +68,7 @@ begin
       locked_at = null,
       lock_expires_at = null,
       updated_at = now()
-  where id = source_case.id;
+  where diagnostic_cases.id = source_case.id;
 
   update public.diagnostic_access_tokens
   set revoked_at = now()
