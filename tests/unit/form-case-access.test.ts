@@ -7,6 +7,8 @@ const {
   getCentralClientById,
   hasDiagnosticFormAccessForEmail,
   hashFormToken,
+  portalTokenFromCookie,
+  verifiedPortalStudent,
   auditInsert,
   tokenUpdate,
 } = vi.hoisted(() => ({
@@ -16,6 +18,8 @@ const {
   getCentralClientById: vi.fn(),
   hasDiagnosticFormAccessForEmail: vi.fn(),
   hashFormToken: vi.fn(),
+  portalTokenFromCookie: vi.fn(),
+  verifiedPortalStudent: vi.fn(),
   auditInsert: vi.fn(),
   tokenUpdate: vi.fn(),
 }));
@@ -33,6 +37,7 @@ vi.mock("../../lib/tokens", () => ({
 
 vi.mock("../../lib/purchase-window", () => ({ hasDiagnosticFormAccessForEmail }));
 vi.mock("../../lib/central-client", () => ({ getCentralClientById }));
+vi.mock("../../lib/portal-student", () => ({ portalTokenFromCookie, verifiedPortalStudent }));
 
 import { ApiError, requireFormCase } from "../../lib/api";
 
@@ -59,6 +64,8 @@ beforeEach(() => {
   getAdminSupabase.mockReturnValue(admin);
   getCentralClientById.mockResolvedValue({ id: "client-1", name: "Lead Teste", email: "lead@example.com" });
   hasDiagnosticFormAccessForEmail.mockResolvedValue(true);
+  portalTokenFromCookie.mockReturnValue(null);
+  verifiedPortalStudent.mockResolvedValue(null);
   tokenUpdate.mockReturnValue(tokenUpdateQuery);
   auditInsert.mockResolvedValue({ error: null });
   tokenQueryResult.maybeSingle.mockResolvedValue({
@@ -105,6 +112,47 @@ beforeEach(() => {
 });
 
 describe("validação do token do formulário", () => {
+  it("mantém o formulário da Mentoria utilizável quando a sessão do portal expira", async () => {
+    hasDiagnosticFormAccessForEmail.mockResolvedValue(false);
+    admin.from.mockImplementation((table: string) => {
+      if (table === "diagnostic_access_tokens") {
+        return {
+          ...tokenQuery(),
+          update: tokenUpdate,
+        };
+      }
+      if (table === "diagnostic_cases") {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              maybeSingle: vi.fn(() => Promise.resolve({
+                data: {
+                  id: "case-1",
+                  case_number: "CSF-2026-MENTORIA",
+                  status: "client_draft",
+                  client_id: "client-1",
+                  submitted_at: null,
+                  source_metadata: { source: "portal_mentoria" },
+                  archived_at: null,
+                },
+                error: null,
+              })),
+            })),
+          })),
+        };
+      }
+      if (table === "diagnostic_audit_logs") return { insert: auditInsert };
+      return {};
+    });
+
+    await expect(requireFormCase(new Request("http://localhost/api/diagnostics/form-session"))).resolves.toMatchObject({
+      caseRow: { id: "case-1", status: "client_draft" },
+    });
+
+    expect(hasDiagnosticFormAccessForEmail).not.toHaveBeenCalled();
+    expect(tokenUpdate).toHaveBeenCalledWith({ last_used_at: expect.any(String) });
+  });
+
   it("revoga token aparentemente válido quando o cliente não tem compra confirmada", async () => {
     hasDiagnosticFormAccessForEmail.mockResolvedValue(false);
 

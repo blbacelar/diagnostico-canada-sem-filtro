@@ -116,10 +116,11 @@ export async function requireFormCase(request: Request) {
   const portalAccess = Boolean(client?.email && portalStudent && client.email.trim().toLowerCase() === portalStudent.email);
   const metadata = caseRow.source_metadata as { source?: unknown } | null;
   const portalCase = metadata?.source === 'portal_mentoria';
-  const hasFormAccess = portalCase ? portalAccess : portalAccess || (client?.email ? await hasDiagnosticFormAccessForEmail(admin, client.email) : false);
+  // O token do formulário já foi validado acima e é uma credencial pessoal de
+  // alta entropia. Para Mentoria, ele deve continuar válido mesmo que a sessão
+  // curta do portal expire durante o preenchimento.
+  const hasFormAccess = portalCase || portalAccess || (client?.email ? await hasDiagnosticFormAccessForEmail(admin, client.email) : false);
   if (!hasFormAccess) {
-    // O aluno pode retornar pelo portal e renovar sua sessão sem perder o formulário.
-    if (portalCase) throw new ApiError(401, "Sua sessão expirou. Abra o simulador novamente pelo portal.", "PORTAL_SESSION_EXPIRED");
     await admin.from("diagnostic_access_tokens").update({ revoked_at: new Date().toISOString() }).eq("id", data.id).is("revoked_at", null);
     await writeAudit(admin, {
       caseId: caseRow.id,
