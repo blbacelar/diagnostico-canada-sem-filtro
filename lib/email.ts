@@ -23,6 +23,20 @@ export async function sendContinuationEmail(input: { to: string; fullName: strin
   return emailClient().emails.send({ from: fromAddress(), to: input.to, subject: "Seu link pessoal — Simulador Canadá Sem Filtro", html });
 }
 
+export async function sendClientAdjustmentEmail(input: { to: string; fullName: string; caseNumber: string; token: string }) {
+  const appUrl = process.env.APP_URL ?? "http://localhost:3000";
+  const adjustmentUrl = `${appUrl}/formulario?token=${encodeURIComponent(input.token)}`;
+  return emailClient().emails.send({
+    from: fromAddress(),
+    to: input.to,
+    subject: "Atualize seu Simulador — Canadá Sem Filtro",
+    html: shell(
+      "Atualize as informações do seu simulador",
+      `<p style="font:17px/1.7 Georgia,serif">Olá, ${escapeHtml(input.fullName)}.</p><p style="font:17px/1.7 Georgia,serif">Liberamos uma cópia do seu Simulador <strong>${escapeHtml(input.caseNumber)}</strong> para que você possa revisar e ajustar as informações necessárias.</p><p style="font:17px/1.7 Georgia,serif">Suas respostas anteriores já estão preenchidas. Depois de concluir os ajustes, envie o formulário novamente para a equipe receber a versão atualizada.</p><p style="margin:28px 0"><a href="${adjustmentUrl}" style="display:inline-block;padding:15px 26px;border-radius:999px;background:#b71c3d;color:#fff;text-decoration:none;font:700 12px monospace;letter-spacing:.1em;text-transform:uppercase">Atualizar simulador</a></p><p style="font:14px/1.6 Arial,sans-serif;color:#586c7a">O link é pessoal, expira e não deve ser compartilhado.</p>`,
+    ),
+  });
+}
+
 export async function sendPortalLinkCode(input: { to: string; code: string }) {
   return emailClient().emails.send({
     from: fromAddress(), to: input.to, subject: "Confirme o acesso ao diagnóstico — Canadá Sem Filtro",

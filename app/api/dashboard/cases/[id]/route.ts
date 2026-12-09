@@ -14,7 +14,7 @@ export async function GET(
     const { data: readOnlyCase, error: readOnlyCaseError } = readOnly
       ? await admin
         .from("diagnostic_cases")
-        .select("id,case_number,status,objective,submitted_at,updated_at,assigned_consultant_id,client_id,mentorship_consultation_scheduled_at")
+        .select("id,case_number,status,objective,submitted_at,updated_at,assigned_consultant_id,client_id,mentorship_consultation_scheduled_at,source_metadata")
         .eq("id", id)
         .maybeSingle()
       : { data: null, error: null };

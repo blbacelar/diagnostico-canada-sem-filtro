@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Generic JSON helper supports multiple API contracts. */
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -50,6 +51,7 @@ export type CaseDetailData = {
     updated_at: string;
     assigned_consultant_id: string | null;
     mentorship_consultation_scheduled_at?: string | null;
+    source_metadata?: Record<string, unknown> | null;
   };
   client: { full_name: string; email_display: string };
   answers: FormAnswers;
@@ -104,9 +106,12 @@ export function DiagnosticDetailClient({ caseId }: { caseId: string }) {
   const [error, setError] = useState("");
   const [readOnly, setReadOnly] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [requestingAdjustment, setRequestingAdjustment] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [adjustmentDialogOpen, setAdjustmentDialogOpen] = useState(false);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [actionError, setActionError] = useState("");
+  const searchParams = useSearchParams();
 
   useCaseLockLifecycle(caseId, !readOnly && data?.case.status !== "cancelled");
 
@@ -159,6 +164,12 @@ export function DiagnosticDetailClient({ caseId }: { caseId: string }) {
   const cancelled = data.case.status === "cancelled";
   const canCancel = !["sent", "sending", "cancelled", "archived"].includes(data.case.status);
   const isMentorship = data.delivery_window?.delivery_rule === "mentorship_consultation";
+  const sourceMetadata = data.case.source_metadata && typeof data.case.source_metadata === "object"
+    ? data.case.source_metadata
+    : {};
+  const adjustmentDraft = data.case.status === "client_draft" && sourceMetadata.source === "client_adjustment";
+  const canRequestClientAdjustment = !["client_draft", "sending", "sent", "cancelled", "archived"].includes(data.case.status);
+  const adjustmentEmailFailed = searchParams?.get("adjustmentLink") === "failed";
 
   async function createReassessment() {
     setCreating(true);
@@ -195,6 +206,49 @@ export function DiagnosticDetailClient({ caseId }: { caseId: string }) {
       );
     } finally {
       setCancelling(false);
+    }
+  }
+
+  async function requestClientAdjustment() {
+    setRequestingAdjustment(true);
+    setActionError("");
+    try {
+      const result = await detailFetch<{ caseId: string; emailSent: boolean }>(
+        `/api/dashboard/cases/${caseId}/client-adjustment`,
+        { method: "POST" },
+      );
+      window.location.assign(
+        `/dashboard/diagnosticos/${result.caseId}?adjustmentLink=${result.emailSent ? "sent" : "failed"}`,
+      );
+    } catch (adjustmentError) {
+      setActionError(
+        adjustmentError instanceof Error
+          ? adjustmentError.message
+          : "Não foi possível solicitar os ajustes ao cliente.",
+      );
+      setRequestingAdjustment(false);
+    }
+  }
+
+  async function resendAdjustmentLink() {
+    setRequestingAdjustment(true);
+    setActionError("");
+    try {
+      const result = await detailFetch<{ emailSent: boolean }>(
+        `/api/dashboard/cases/${caseId}/adjustment-link`,
+        { method: "POST" },
+      );
+      if (!result.emailSent) {
+        throw new Error("O novo link foi preparado, mas o e-mail não pôde ser enviado. Tente reenviar novamente.");
+      }
+    } catch (adjustmentError) {
+      setActionError(
+        adjustmentError instanceof Error
+          ? adjustmentError.message
+          : "Não foi possível reenviar o link de ajustes.",
+      );
+    } finally {
+      setRequestingAdjustment(false);
     }
   }
 
@@ -272,6 +326,10 @@ export function DiagnosticDetailClient({ caseId }: { caseId: string }) {
               <Link className="primary-button" href={`/dashboard/diagnosticos/${caseId}/relatorio`}>
                 <Eye /> Acompanhar envio
               </Link>
+            ) : adjustmentDraft ? (
+              <Button type="button" onClick={resendAdjustmentLink} disabled={requestingAdjustment}>
+                <Mail /> {requestingAdjustment ? "Enviando…" : "Reenviar link de ajustes"}
+              </Button>
             ) : (
               <>
                 <Link className="secondary-button" href={`/dashboard/diagnosticos/${caseId}/email`}>
@@ -281,6 +339,16 @@ export function DiagnosticDetailClient({ caseId }: { caseId: string }) {
                   <Pencil /> {data.review ? "Editar parecer" : "Iniciar parecer"}
                 </Link>
               </>
+            )}
+            {!readOnly && canRequestClientAdjustment && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setAdjustmentDialogOpen(true)}
+                disabled={requestingAdjustment}
+              >
+                <Pencil /> Solicitar ajustes
+              </Button>
             )}
             {!readOnly && canCancel && (
               <Button
@@ -298,6 +366,11 @@ export function DiagnosticDetailClient({ caseId }: { caseId: string }) {
           {actionError && (
             <p className="detail-action-error" role="alert">
               {actionError}
+            </p>
+          )}
+          {adjustmentEmailFailed && (
+            <p className="detail-action-error" role="alert">
+              A cópia para ajustes foi criada, mas o e-mail não foi enviado. Use “Reenviar link de ajustes”.
             </p>
           )}
         </div>
@@ -336,6 +409,39 @@ export function DiagnosticDetailClient({ caseId }: { caseId: string }) {
               disabled={cancelling}
             >
               <Ban /> {cancelling ? "Cancelando…" : "Confirmar cancelamento"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={adjustmentDialogOpen}
+        onOpenChange={(open) => {
+          if (!requestingAdjustment) setAdjustmentDialogOpen(open);
+        }}
+      >
+        <AlertDialogContent className="dashboard-dialog-content">
+          <AlertDialogHeader>
+            <p className="eyebrow"><Pencil /> Ajustes do cliente</p>
+            <AlertDialogTitle>Enviar uma cópia para ajustes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              A versão atual será preservada no histórico e arquivada. A cliente receberá por e-mail uma cópia pré-preenchida para revisar e enviar novamente.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {actionError && <p className="detail-dialog-error" role="alert">{actionError}</p>}
+          <AlertDialogFooter>
+            <AlertDialogCancel asChild>
+              <Button type="button" variant="outline" disabled={requestingAdjustment}>
+                Manter versão atual
+              </Button>
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              className="detail-dialog-confirm"
+              onClick={requestClientAdjustment}
+              disabled={requestingAdjustment}
+            >
+              <Mail /> {requestingAdjustment ? "Preparando…" : "Enviar link de ajustes"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

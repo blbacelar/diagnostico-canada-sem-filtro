@@ -15,6 +15,7 @@ export type LockableCase = {
   mentorship_consultation_scheduled_at?: string | null;
   locked_at?: string | null;
   lock_expires_at?: string | null;
+  source_metadata?: Record<string, unknown> | null;
 };
 
 const lockTtlMs = 5 * 60 * 1000;
@@ -32,7 +33,7 @@ const lockedStatuses = new Set([
 ]);
 
 const statusesThatStartReview = new Set(["submitted", "awaiting_triage", "processing_error"]);
-const baseCaseSelect = "id,case_number,status,objective,submitted_at,updated_at,assigned_consultant_id,client_id,mentorship_consultation_scheduled_at";
+const baseCaseSelect = "id,case_number,status,objective,submitted_at,updated_at,assigned_consultant_id,client_id,mentorship_consultation_scheduled_at,source_metadata";
 const lockAwareCaseSelect = `${baseCaseSelect},locked_at,lock_expires_at`;
 
 export function isCaseLockActive(status: string) {
