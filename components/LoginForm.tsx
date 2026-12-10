@@ -9,7 +9,8 @@ import { Button } from "./ui/button";
 export function LoginForm({
   recovery = false,
   passwordReset = false,
-}: { recovery?: boolean; passwordReset?: boolean }) {
+  dashboardReturnPath = "/dashboard",
+}: { recovery?: boolean; passwordReset?: boolean; dashboardReturnPath?: string }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -50,7 +51,7 @@ export function LoginForm({
           headers: { Authorization: `Bearer ${accessToken}` },
         });
         if (!sessionResponse.ok) throw new Error("dashboard_session_sync_failed");
-        router.replace("/dashboard");
+        router.replace(dashboardReturnPath);
         router.refresh();
       }
     } catch {
