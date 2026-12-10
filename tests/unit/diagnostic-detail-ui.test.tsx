@@ -68,6 +68,22 @@ describe("detalhe de simulador enviado", () => {
     });
   });
 
+  it("usa o mesmo padrão de ação secundária para solicitar ajustes e cancelar", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      case: { id: "case-actions", case_number: "CSF-2026-0004", status: "in_review", objective: "Trabalhar", submitted_at: "2026-08-03T10:00:00Z", updated_at: "2026-08-03T12:00:00Z", assigned_consultant_id: "consultant-1" },
+      client: { full_name: "Bruno Bacelar", email_display: "blbacelar@gmail.com" },
+      answers: { age: 43 },
+      assessment: null,
+      review: null,
+      history: [],
+    }), { status: 200 })));
+
+    render(<DiagnosticDetailClient caseId="case-actions" />);
+
+    expect((await screen.findByRole("button", { name: "Solicitar ajustes" })).className).toContain("secondary-button");
+    expect(screen.getByRole("button", { name: "Cancelar simulador" }).className).toContain("secondary-button");
+  });
+
   it("abre em modo de consulta quando outra consultora está editando", async () => {
     const caseDetail = {
       case: { id: "case-locked", case_number: "CSF-2026-0003", status: "approved", objective: "Trabalhar", submitted_at: "2026-08-03T10:00:00Z", updated_at: "2026-08-03T12:00:00Z", assigned_consultant_id: "consultant-2" },

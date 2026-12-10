@@ -341,25 +341,24 @@ export function DiagnosticDetailClient({ caseId }: { caseId: string }) {
               </>
             )}
             {!readOnly && canRequestClientAdjustment && (
-              <Button
+              <button
                 type="button"
-                variant="outline"
+                className="secondary-button"
                 onClick={() => setAdjustmentDialogOpen(true)}
                 disabled={requestingAdjustment}
               >
                 <Pencil /> Solicitar ajustes
-              </Button>
+              </button>
             )}
             {!readOnly && canCancel && (
-              <Button
+              <button
                 type="button"
-                variant="outline"
-                className="detail-cancel-button"
+                className="secondary-button detail-cancel-button"
                 onClick={() => setCancelDialogOpen(true)}
                 disabled={cancelling}
               >
                 <Ban /> {cancelling ? "Cancelando…" : "Cancelar simulador"}
-              </Button>
+              </button>
             )}
           </div>
 
