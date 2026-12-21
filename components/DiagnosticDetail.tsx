@@ -107,10 +107,13 @@ export function DiagnosticDetailClient({ caseId }: { caseId: string }) {
   const [readOnly, setReadOnly] = useState(false);
   const [creating, setCreating] = useState(false);
   const [requestingAdjustment, setRequestingAdjustment] = useState(false);
+  const [resendingFinalDelivery, setResendingFinalDelivery] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [adjustmentDialogOpen, setAdjustmentDialogOpen] = useState(false);
+  const [resendDeliveryDialogOpen, setResendDeliveryDialogOpen] = useState(false);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [actionSuccess, setActionSuccess] = useState("");
   const searchParams = useSearchParams();
 
   useCaseLockLifecycle(caseId, !readOnly && data?.case.status !== "cancelled");
@@ -252,6 +255,25 @@ export function DiagnosticDetailClient({ caseId }: { caseId: string }) {
     }
   }
 
+  async function resendFinalDelivery() {
+    setResendingFinalDelivery(true);
+    setActionError("");
+    setActionSuccess("");
+    try {
+      await detailFetch(`/api/dashboard/cases/${caseId}/resend-final-delivery`, { method: "POST" });
+      setResendDeliveryDialogOpen(false);
+      setActionSuccess("Resultado reenviado com um novo link de acesso.");
+    } catch (resendError) {
+      setActionError(
+        resendError instanceof Error
+          ? resendError.message
+          : "Não foi possível reenviar o resultado agora.",
+      );
+    } finally {
+      setResendingFinalDelivery(false);
+    }
+  }
+
   return (
     <>
       <div className="detail-back">
@@ -300,6 +322,14 @@ export function DiagnosticDetailClient({ caseId }: { caseId: string }) {
                 >
                   <Eye /> Ver resultado enviado
                 </Link>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => setResendDeliveryDialogOpen(true)}
+                  disabled={resendingFinalDelivery}
+                >
+                  <Mail /> Reenviar resultado
+                </button>
                 <Button type="button" onClick={createReassessment} disabled={creating}>
                   <Plus /> {creating ? "Preparando…" : "Novo simulador"}
                 </Button>
@@ -367,6 +397,7 @@ export function DiagnosticDetailClient({ caseId }: { caseId: string }) {
               {actionError}
             </p>
           )}
+          {actionSuccess && <p className="detail-action-success" role="status">{actionSuccess}</p>}
           {adjustmentEmailFailed && (
             <p className="detail-action-error" role="alert">
               A cópia para ajustes foi criada, mas o e-mail não foi enviado. Use “Reenviar link de ajustes”.
@@ -408,6 +439,39 @@ export function DiagnosticDetailClient({ caseId }: { caseId: string }) {
               disabled={cancelling}
             >
               <Ban /> {cancelling ? "Cancelando…" : "Confirmar cancelamento"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={resendDeliveryDialogOpen}
+        onOpenChange={(open) => {
+          if (!resendingFinalDelivery) setResendDeliveryDialogOpen(open);
+        }}
+      >
+        <AlertDialogContent className="dashboard-dialog-content">
+          <AlertDialogHeader>
+            <p className="eyebrow"><Mail /> Reenvio do resultado</p>
+            <AlertDialogTitle>Reenviar este resultado?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Enviaremos o resultado novamente para {data.client.email_display} com um novo link pessoal. O link anterior não será revogado.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {actionError && <p className="detail-dialog-error" role="alert">{actionError}</p>}
+          <AlertDialogFooter>
+            <AlertDialogCancel asChild>
+              <Button type="button" variant="outline" disabled={resendingFinalDelivery}>
+                Manter como está
+              </Button>
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              className="detail-dialog-confirm"
+              onClick={resendFinalDelivery}
+              disabled={resendingFinalDelivery}
+            >
+              <Mail /> {resendingFinalDelivery ? "Reenviando…" : "Confirmar reenvio"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
 const { getSession } = vi.hoisted(() => ({
@@ -35,9 +35,37 @@ describe("detalhe de simulador enviado", () => {
 
     expect(await screen.findByText("Simulador enviado")).toBeVisible();
     expect(screen.getByRole("button", { name: "Novo simulador" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Reenviar resultado" })).toBeEnabled();
     expect(screen.getAllByRole("link", { name: /Ver resultado enviado/ })[0]).toHaveAttribute("href", "/dashboard/diagnosticos/case-sent/relatorio");
     expect(screen.queryByRole("link", { name: /Continuar parecer/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /Pedir informações/ })).toBeNull();
+  });
+
+  it("pede confirmação antes de reenviar um resultado entregue", async () => {
+    const responseBody = {
+      case: { id: "case-resend", case_number: "CSF-2026-0005", status: "sent", objective: "Trabalhar", submitted_at: "2026-08-03T10:00:00Z", updated_at: "2026-08-03T12:00:00Z", assigned_consultant_id: "consultant-1" },
+      client: { full_name: "Vitor Lindenberg", email_display: "vitor@example.com" },
+      answers: { age: 43 },
+      assessment: null,
+      review: { id: "review-1", version: 1, status: "approved", updated_at: "2026-08-03T11:00:00Z" },
+      history: [],
+    };
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify(responseBody), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DiagnosticDetailClient caseId="case-resend" />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Reenviar resultado" }));
+    expect(await screen.findByRole("heading", { name: "Reenviar este resultado?" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar reenvio" }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/dashboard/cases/case-resend/resend-final-delivery",
+        expect.objectContaining({ method: "POST", headers: { Authorization: "Bearer test-token" } }),
+      );
+    });
+    expect(await screen.findByText("Resultado reenviado com um novo link de acesso.")).toBeVisible();
   });
 
   it("libera a reserva do caso ao sair da tela de detalhes", async () => {
