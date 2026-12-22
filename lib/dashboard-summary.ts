@@ -5,6 +5,7 @@ type DashboardAssessment = {
 
 export type DashboardSummaryCase = {
   status: string;
+  is_mentorship?: boolean;
   diagnostic_ai_assessments?: DashboardAssessment[] | null;
 };
 
@@ -26,7 +27,9 @@ export function buildDashboardSummary<T extends DashboardSummaryCase>(cases: T[]
   for (const item of cases) counts[item.status] = (counts[item.status] ?? 0) + 1;
 
   for (const [group, statuses] of Object.entries(dashboardStatusGroups)) {
-    counts[group] = cases.filter((item) => (statuses as readonly string[]).includes(item.status)).length;
+    const casesInGroup = cases.filter((item) => (statuses as readonly string[]).includes(item.status));
+    counts[group] = casesInGroup.length;
+    counts[`${group}_mentorship`] = casesInGroup.filter((item) => item.is_mentorship).length;
   }
 
   counts.technical_attention = cases.filter((item) => {

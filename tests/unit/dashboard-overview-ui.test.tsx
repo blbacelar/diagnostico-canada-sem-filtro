@@ -11,7 +11,7 @@ import { OverviewClient } from "../../components/DashboardData";
 import { DashboardConsultantProvider } from "../../components/DashboardShell";
 
 const summary = {
-  counts: { new_cases: 0, in_review: 0, ready_to_send: 1, delivered: 1 },
+  counts: { new_cases: 0, new_cases_mentorship: 0, in_review: 0, in_review_mentorship: 0, ready_to_send: 1, ready_to_send_mentorship: 1, delivered: 1, delivered_mentorship: 0 },
   recent: [], averageHours: null, reviewSlaHours: 48,
 };
 
@@ -38,6 +38,8 @@ describe("visão geral do dashboard", () => {
     expect(await screen.findByText("Simuladores enviados")).toBeVisible();
     expect(screen.getByText("Prontos para envio")).toBeVisible();
     expect(screen.getAllByText("01")).toHaveLength(2);
+    expect(screen.getByText("1 mentorado")).toBeVisible();
+    expect(screen.getAllByText("0 mentorados")).toHaveLength(3);
     expect(screen.queryByText("Atenção técnica")).toBeNull();
   });
 

@@ -31,6 +31,24 @@ describe("resumo operacional do dashboard", () => {
     expect(result.counts.delivered).toBe(1);
   });
 
+  it("conta mentorados dentro de cada etapa do funil", () => {
+    const result = buildDashboardSummary([
+      { status: "submitted", is_mentorship: true },
+      { status: "awaiting_triage", is_mentorship: false },
+      { status: "in_review", is_mentorship: true },
+      { status: "approved", is_mentorship: true },
+      { status: "sent", is_mentorship: true },
+      { status: "sent", is_mentorship: false },
+    ]);
+
+    expect(result.counts).toMatchObject({
+      new_cases_mentorship: 1,
+      in_review_mentorship: 1,
+      ready_to_send_mentorship: 1,
+      delivered_mentorship: 1,
+    });
+  });
+
   it("usa somente a análise mais recente para atenção técnica", () => {
     const result = buildDashboardSummary([{ status: "in_review", diagnostic_ai_assessments: [
       { version: 1, structured_result: { technicalAlerts: ["Antigo"] } },

@@ -262,7 +262,7 @@ export function DiagnosticDetailClient({ caseId }: { caseId: string }) {
     try {
       await detailFetch(`/api/dashboard/cases/${caseId}/resend-final-delivery`, { method: "POST" });
       setResendDeliveryDialogOpen(false);
-      setActionSuccess("Resultado reenviado com um novo link de acesso.");
+      setActionSuccess("Resultado reenviado com um novo link de acesso e o arquivo original, quando aplicável.");
     } catch (resendError) {
       setActionError(
         resendError instanceof Error
@@ -455,7 +455,7 @@ export function DiagnosticDetailClient({ caseId }: { caseId: string }) {
             <p className="eyebrow"><Mail /> Reenvio do resultado</p>
             <AlertDialogTitle>Reenviar este resultado?</AlertDialogTitle>
             <AlertDialogDescription>
-              Enviaremos o resultado novamente para {data.client.email_display} com um novo link pessoal. O link anterior não será revogado.
+              Enviaremos o resultado novamente para {data.client.email_display} com um novo link pessoal e, quando a entrega original incluía PDF, também com o arquivo atualizado. O link anterior não será revogado.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {actionError && <p className="detail-dialog-error" role="alert">{actionError}</p>}

@@ -4,6 +4,7 @@ import { buildDashboardSummary } from "../../../../lib/dashboard-summary";
 import { getOperationalConfig } from "../../../../lib/operational-config.server";
 import { decorateCaseLocks } from "../../../../lib/case-lock";
 import { getCentralClientsByIds } from "../../../../lib/central-client";
+import { getMentorshipClientIds } from "../../../../lib/purchase-window";
 
 export async function GET(request: Request) {
   try {
@@ -15,9 +16,15 @@ export async function GET(request: Request) {
     ]);
     if (casesResult.error) throw casesResult.error;
     if (historyResult.error) throw historyResult.error;
-    const clientsById = await getCentralClientsByIds(admin, (casesResult.data ?? []).map((item: any) => item.client_id));
-    const cases = await decorateCaseLocks(admin, (casesResult.data ?? []).map((item: any) => ({
+    const caseRows = casesResult.data ?? [];
+    const clientIds = caseRows.map((item: any) => item.client_id).filter(Boolean);
+    const [clientsById, mentorshipClientIds] = await Promise.all([
+      getCentralClientsByIds(admin, clientIds),
+      getMentorshipClientIds(admin, clientIds),
+    ]);
+    const cases = await decorateCaseLocks(admin, caseRows.map((item: any) => ({
       ...item,
+      is_mentorship: mentorshipClientIds.has(item.client_id),
       diagnostic_clients: clientsById.has(item.client_id)
         ? { full_name: clientsById.get(item.client_id)?.name ?? "", email_display: clientsById.get(item.client_id)?.email ?? "" }
         : null,

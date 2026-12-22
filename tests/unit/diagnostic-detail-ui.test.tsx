@@ -65,7 +65,7 @@ describe("detalhe de simulador enviado", () => {
         expect.objectContaining({ method: "POST", headers: { Authorization: "Bearer test-token" } }),
       );
     });
-    expect(await screen.findByText("Resultado reenviado com um novo link de acesso.")).toBeVisible();
+    expect(await screen.findByText("Resultado reenviado com um novo link de acesso e o arquivo original, quando aplicável.")).toBeVisible();
   });
 
   it("libera a reserva do caso ao sair da tela de detalhes", async () => {

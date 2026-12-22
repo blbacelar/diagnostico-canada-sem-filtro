@@ -54,10 +54,10 @@ export function OverviewClient() {
     <DashboardHeader eyebrow="Segunda-feira · central de análise" title={displayName ? `Bom trabalho, ${displayName}.` : "Bom trabalho."} description="Prioridades organizadas para começar pelos casos que mais precisam de atenção." action={<Link className="outline-action" href="/dashboard/diagnosticos">Ver todos os simuladores <ArrowUpRight /></Link>} />
     {error ? <DashboardError /> : !data ? <DashboardLoading /> : <>
       <section className="metric-grid">
-        <Metric number={data.counts.new_cases ?? 0} label="Aguardando análise" detail="Recebidos" accent />
-        <Metric number={data.counts.in_review ?? 0} label="Em revisão" detail="Em andamento" warning />
-        <Metric number={data.counts.ready_to_send ?? 0} label="Prontos para envio" detail="Revisão concluída" />
-        <Metric number={data.counts.delivered ?? 0} label="Simuladores enviados" detail="Entregues" success />
+        <Metric number={data.counts.new_cases ?? 0} mentorships={data.counts.new_cases_mentorship ?? 0} label="Aguardando análise" detail="Recebidos" accent />
+        <Metric number={data.counts.in_review ?? 0} mentorships={data.counts.in_review_mentorship ?? 0} label="Em revisão" detail="Em andamento" warning />
+        <Metric number={data.counts.ready_to_send ?? 0} mentorships={data.counts.ready_to_send_mentorship ?? 0} label="Prontos para envio" detail="Revisão concluída" />
+        <Metric number={data.counts.delivered ?? 0} mentorships={data.counts.delivered_mentorship ?? 0} label="Simuladores enviados" detail="Entregues" success />
       </section>
       <section className="dashboard-columns">
         <div className="priority-list"><header><div><p className="eyebrow">Fila prioritária</p><h2>Casos para revisar agora</h2></div><Link href="/dashboard/diagnosticos">Lista completa</Link></header>{data.recent.length ? data.recent.map((item) => <CaseLine key={item.id} item={item} />) : <div className="empty-row">Nenhum caso aguardando revisão.</div>}</div>
@@ -67,7 +67,14 @@ export function OverviewClient() {
   </>;
 }
 
-function Metric({ number, label, detail, accent, warning, success }: { number: number; label: string; detail: string; accent?: boolean; warning?: boolean; success?: boolean }) { return <article className={`metric ${accent ? "accent" : warning ? "warning" : success ? "success" : ""}`}><span>{detail}</span><strong>{String(number).padStart(2, "0")}</strong><h2>{label}</h2></article>; }
+function Metric({ number, mentorships, label, detail, accent, warning, success }: { number: number; mentorships: number; label: string; detail: string; accent?: boolean; warning?: boolean; success?: boolean }) {
+  return <article className={`metric ${accent ? "accent" : warning ? "warning" : success ? "success" : ""}`}>
+    <span>{detail}</span>
+    <strong>{String(number).padStart(2, "0")}</strong>
+    <h2>{label}</h2>
+    <small className="metric__mentorships">{mentorships} {mentorships === 1 ? "mentorado" : "mentorados"}</small>
+  </article>;
+}
 
 function CaseLine({ item }: { item: CaseRow }) {
   const result = item.diagnostic_ai_assessments?.[0]?.structured_result;

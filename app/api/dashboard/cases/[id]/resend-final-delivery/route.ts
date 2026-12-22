@@ -4,6 +4,7 @@ import { ApiError, enforceRateLimit, handleApiError, json, requireConsultant, wr
 import { caseClient } from "../../../../../../lib/cases";
 import { sendFinalDiagnosticWithPdf } from "../../../../../../lib/email";
 import { getOperationalConfig } from "../../../../../../lib/operational-config.server";
+import { generateReportPdf, getReportData } from "../../../../../../lib/report";
 import { createFormToken, hashFormToken } from "../../../../../../lib/tokens";
 
 const caseIdSchema = z.string().uuid();
@@ -112,11 +113,15 @@ export async function POST(
       if (pendingDeliveryError) throw pendingDeliveryError;
       deliveryId = pendingDelivery.id;
 
+      const pdf = method === "pdf"
+        ? await generateReportPdf(await getReportData(admin, caseId))
+        : undefined;
       const emailResult = await sendFinalDiagnosticWithPdf({
         to: target.client.email_normalized,
         subject: priorDelivery.subject,
         body: priorDelivery.body_snapshot,
         reportUrl,
+        pdf,
         caseNumber: target.case.case_number,
       });
       if (emailResult.error) throw emailResult.error;

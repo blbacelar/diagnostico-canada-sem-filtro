@@ -9,6 +9,8 @@ const {
   createFormToken,
   hashFormToken,
   sendFinalDiagnosticWithPdf,
+  getReportData,
+  generateReportPdf,
 } = vi.hoisted(() => ({
   requireConsultant: vi.fn(),
   enforceRateLimit: vi.fn(),
@@ -18,6 +20,8 @@ const {
   createFormToken: vi.fn(),
   hashFormToken: vi.fn(),
   sendFinalDiagnosticWithPdf: vi.fn(),
+  getReportData: vi.fn(),
+  generateReportPdf: vi.fn(),
 }));
 
 vi.mock("../../lib/api", async (importOriginal) => ({
@@ -30,6 +34,7 @@ vi.mock("../../lib/cases", () => ({ caseClient }));
 vi.mock("../../lib/operational-config.server", () => ({ getOperationalConfig }));
 vi.mock("../../lib/tokens", () => ({ createFormToken, hashFormToken }));
 vi.mock("../../lib/email", () => ({ sendFinalDiagnosticWithPdf }));
+vi.mock("../../lib/report", () => ({ getReportData, generateReportPdf }));
 
 import { POST } from "../../app/api/dashboard/cases/[id]/resend-final-delivery/route";
 
@@ -47,6 +52,8 @@ beforeEach(() => {
     client: { email_normalized: "vitor@example.com" },
   });
   sendFinalDiagnosticWithPdf.mockResolvedValue({ data: { id: "resend-message" }, error: null });
+  getReportData.mockResolvedValue({ caseNumber: "CSF-2026-TESTE" });
+  generateReportPdf.mockResolvedValue(new Uint8Array([1, 2, 3]));
 });
 
 describe("reenvio do resultado final", () => {
@@ -112,6 +119,7 @@ describe("reenvio do resultado final", () => {
       subject: "Seu resultado",
       body: "Olá!",
       caseNumber: "CSF-2026-TESTE",
+      pdf: undefined,
     }));
     expect(priorDeliveryQuery.insert).toHaveBeenCalledWith(expect.objectContaining({
       case_id: caseId,
@@ -123,5 +131,46 @@ describe("reenvio do resultado final", () => {
       provider_id: "resend-message",
     }));
     expect(writeAudit).toHaveBeenCalledWith(admin, expect.objectContaining({ action: "diagnostic.delivery_resent" }));
+  });
+
+  it("recria e anexa o PDF quando a entrega original continha o arquivo", async () => {
+    const caseQuery = {
+      select: vi.fn(() => caseQuery), eq: vi.fn(() => caseQuery), is: vi.fn(() => caseQuery),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { id: caseId, case_number: "CSF-2026-TESTE", status: "sent" }, error: null }),
+    };
+    const deliveryQuery = {
+      select: vi.fn(() => deliveryQuery), eq: vi.fn(() => deliveryQuery), order: vi.fn(() => deliveryQuery), limit: vi.fn(() => deliveryQuery),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { id: "delivery-old", subject: "Seu resultado", body_snapshot: "Olá!", metadata: { deliveryMethod: "pdf" } }, error: null }),
+      insert: vi.fn(() => deliveryQuery), update: vi.fn(() => deliveryQuery),
+      single: vi.fn().mockResolvedValue({ data: { id: "delivery-new", status: "sent", provider_id: "resend-message", sent_at: "2026-12-21T12:00:00.000Z" }, error: null }),
+    };
+    const reviewQuery = {
+      select: vi.fn(() => reviewQuery), eq: vi.fn(() => reviewQuery), order: vi.fn(() => reviewQuery), limit: vi.fn(() => reviewQuery),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { id: "review-1" }, error: null }),
+    };
+    const tokenQuery = { insert: vi.fn().mockResolvedValue({ error: null }) };
+    const admin = {
+      from: vi.fn((table: string) => {
+        if (table === "diagnostic_cases") return caseQuery;
+        if (table === "diagnostic_email_deliveries") return deliveryQuery;
+        if (table === "diagnostic_reviews") return reviewQuery;
+        if (table === "diagnostic_report_tokens") return tokenQuery;
+        throw new Error(`Tabela inesperada: ${table}`);
+      }),
+    };
+    requireConsultant.mockResolvedValue({ admin, user: { id: "consultant-1" } });
+
+    const response = await POST(
+      new Request(`http://localhost/api/dashboard/cases/${caseId}/resend-final-delivery`, { method: "POST" }),
+      { params: Promise.resolve({ id: caseId }) },
+    );
+
+    expect(response.status).toBe(200);
+    expect(getReportData).toHaveBeenCalledWith(admin, caseId);
+    expect(generateReportPdf).toHaveBeenCalledWith({ caseNumber: "CSF-2026-TESTE" });
+    expect(sendFinalDiagnosticWithPdf).toHaveBeenCalledWith(expect.objectContaining({
+      caseNumber: "CSF-2026-TESTE",
+      pdf: new Uint8Array([1, 2, 3]),
+    }));
   });
 });
